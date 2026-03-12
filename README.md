@@ -24,38 +24,38 @@
 
 ---
 
-## 빠른 시작
+## 설치 방법
 
-### 1. 설치
+### ⚡ 방법 1 — Claude Code 플러그인으로 설치 (권장)
+
+**Step 1.** 터미널에서 플러그인 매니저 한 줄 설치:
+```bash
+curl -fsSL https://raw.githubusercontent.com/nicolekim-marqvision/competitive_intelligence/main/install-plugin.sh | bash
+```
+
+**Step 2.** Claude Code 재시작 후, 채팅창에 입력:
+```
+/plugin add competitive_intelligence
+```
+
+**Step 3.** 바로 사용:
+```
+/competitive_intelligence 코카콜라 vs 롯데칠성 분석해줘
+/competitive_intelligence 대시보드
+```
+
+> API 키 설정: `/competitive_intelligence install` 실행 후 `~/competitive_intelligence/.env` 파일에 `OPENAI_API_KEY` 입력
+
+---
+
+### 방법 2 — 직접 설치 (git clone)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/ci-atlas.git
-cd ci-atlas
-./setup.sh
-```
-
-### 2. API 키 설정
-
-```bash
-nano .env
-```
-
-```env
-OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxx   # ChatGPT 연동 (필수)
-NAVER_CLIENT_ID=                     # 네이버 API (선택)
-NAVER_CLIENT_SECRET=                 # 네이버 API (선택)
-```
-
-### 3. 서버 시작
-
-```bash
-./run.sh
-```
-
-### 4. 브라우저에서 접속
-
-```
-http://localhost:8000
+git clone https://github.com/nicolekim-marqvision/competitive_intelligence.git
+cd competitive_intelligence
+./setup.sh          # 패키지 설치 + Claude 플러그인 등록
+nano .env           # OPENAI_API_KEY 입력
+./run.sh            # 서버 시작 → http://localhost:8000
 ```
 
 ---
