@@ -1585,12 +1585,24 @@ function startPolling(keyword) {
   const max = 24; // ~2 minutes
   state.pollInterval = setInterval(async () => {
     attempts++;
-    const data = await fetchSummary(keyword);
-    if (data && data.products && data.products.length > 0) {
+    const raw = await fetchSummary(keyword);
+    const data = raw && Array.isArray(raw) ? (raw.find(d => d.keyword === keyword) || raw[0]) : raw;
+    const newsCount = data && data.news ? data.news.length : 0;
+    const productCount = data && data.products ? data.products.length : 0;
+    if (data && (productCount > 0 || newsCount > 0)) {
       clearInterval(state.pollInterval);
-      addLog(`✅ 데이터 수집 완료! 상품 ${data.products.length}개 수집됨`, 'success');
-      showToast(`"${keyword}" 데이터 수집 완료! 상품 ${data.products.length}개`, 'success');
+      const summary = [productCount > 0 ? `상품 ${productCount}개` : '', newsCount > 0 ? `뉴스 ${newsCount}건` : ''].filter(Boolean).join(', ');
+      addLog(`✅ 데이터 수집 완료! ${summary}`, 'success');
+      showToast(`"${keyword}" 수집 완료 — ${summary}`, 'success');
+      state.summaryData = data;
+      hideEmptyState();
+      showDashboardContent();
       renderDashboard(data);
+      renderMarketShare(data);
+      renderSalesIntel(data);
+      renderAdsTraffic(data);
+      renderMarketing(data);
+      renderNews(data.news || []);
       loadKeywords();
     } else if (attempts >= max) {
       clearInterval(state.pollInterval);
@@ -1620,10 +1632,18 @@ async function fetchSummary(keyword) {
 }
 
 async function loadSummary(keyword) {
-  const data = await fetchSummary(keyword);
+  const raw = await fetchSummary(keyword);
+  if (!raw) return;
+  // API returns an array — extract first item matching keyword
+  const data = Array.isArray(raw)
+    ? (raw.find(d => d.keyword === keyword) || raw[0])
+    : raw;
   if (data) {
     state.summaryData = data;
-    if (data.products && data.products.length > 0) {
+    const hasData = (data.products && data.products.length > 0)
+                 || (data.news && data.news.length > 0)
+                 || (data.alerts && data.alerts.length > 0);
+    if (hasData) {
       hideEmptyState();
       showDashboardContent();
       renderDashboard(data);
@@ -1631,8 +1651,7 @@ async function loadSummary(keyword) {
       renderSalesIntel(data);
       renderAdsTraffic(data);
       renderMarketing(data);
-    } else {
-      // Data not ready yet
+      renderNews(data.news || []);
     }
   }
 }
