@@ -25,9 +25,17 @@ HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
+        "Chrome/124.0.0.0 Safari/537.36"
     ),
-    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Accept-Encoding": "gzip, deflate, br",
+    "Connection": "keep-alive",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Cache-Control": "max-age=0",
 }
 
 
@@ -104,11 +112,60 @@ def naver_news_api(keyword: str, display: int = 50) -> list[dict]:
 
 # ─── Web scraping fallbacks ───────────────────────────────────────────────────
 
+def coupang_web(keyword: str) -> list[dict]:
+    """Fallback: scrape Coupang search results"""
+    url = f"https://www.coupang.com/np/search?q={quote_plus(keyword)}&channel=user"
+    session = requests.Session()
+    session.headers.update({
+        **HEADERS,
+        "Referer": "https://www.coupang.com/",
+    })
+    try:
+        r = session.get(url, timeout=15)
+        r.raise_for_status()
+        soup = BeautifulSoup(r.text, "html.parser")
+        results = []
+        for item in soup.select("li.search-product")[:40]:
+            name_el = item.select_one("div.name")
+            price_el = item.select_one("strong.price-value")
+            rating_el = item.select_one("em.rating")
+            review_el = item.select_one("span.rating-total-count")
+            link_el = item.select_one("a.search-product-link")
+            ad_el = item.select_one("span.ad-badge-text")
+            if not name_el:
+                continue
+            price_text = price_el.get_text(strip=True).replace(",", "") if price_el else "0"
+            price = int(re.sub(r"[^\d]", "", price_text) or 0)
+            href = link_el.get("href", "") if link_el else ""
+            results.append({
+                "title": name_el.get_text(strip=True),
+                "brand": "",
+                "price": price,
+                "original_price": 0,
+                "rating": float(rating_el.get_text(strip=True) or 0) if rating_el else 0.0,
+                "review_count": int(re.sub(r"[^\d]", "", review_el.get_text()) or 0) if review_el else 0,
+                "url": "https://www.coupang.com" + href if href.startswith("/") else href,
+                "image_url": "",
+                "channel": "coupang",
+                "is_ad": 1 if ad_el else 0,
+                "seller": "",
+            })
+        return results
+    except Exception as e:
+        logger.warning(f"Coupang scrape error: {e}")
+        return []
+
+
 def naver_shopping_web(keyword: str) -> list[dict]:
     """Fallback: scrape Naver Shopping search results"""
     url = f"https://search.shopping.naver.com/search/all?query={quote_plus(keyword)}"
+    session = requests.Session()
+    session.headers.update(HEADERS)
     try:
-        r = requests.get(url, headers=HEADERS, timeout=15)
+        # First visit homepage to get cookies
+        session.get("https://www.naver.com/", timeout=10)
+        import time; time.sleep(1)
+        r = session.get(url, timeout=15)
         r.raise_for_status()
         soup = BeautifulSoup(r.text, "html.parser")
         results = []
@@ -283,11 +340,14 @@ def run_scrape(keyword: str, target_brand: str, competitor: str) -> dict:
     """
     logger.info(f"Scraping: keyword={keyword}, brand={target_brand}, competitor={competitor}")
 
-    # 1. Products
+    # 1. Products — try Naver API → Naver web → Coupang
     products = naver_shopping_api(keyword)
     if not products:
-        logger.info("Naver API not available, falling back to web scrape")
+        logger.info("Naver API not available, falling back to Naver web scrape")
         products = naver_shopping_web(keyword)
+    if not products:
+        logger.info("Naver web failed, trying Coupang")
+        products = coupang_web(keyword)
 
     # 2. News
     news = naver_news_api(keyword)

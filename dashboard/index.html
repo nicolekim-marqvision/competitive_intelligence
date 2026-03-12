@@ -1412,7 +1412,7 @@
 // ─────────────────────────────────────────────────────────────
 // STATE
 // ─────────────────────────────────────────────────────────────
-const API = 'http://localhost:8000';
+const API = `${window.location.protocol}//${window.location.host}`;
 const state = {
   currentKeyword: localStorage.getItem('ci_keyword') || '',
   currentBrand: localStorage.getItem('ci_brand') || '',
